@@ -97,6 +97,7 @@ All of these are run inside your project.
 | Change ports or other settings | Copy `.env.example` to `.env` and edit it |
 | Find your data | The MLflow database, models and logs are in `.gradflo/` |
 | Start again from nothing | Stop gradflo and delete `.gradflo/` |
+| See what is running, deploy a run or stop everything from a page | `uv run gradflo start --panel` (experimental, see [below](#the-control-panel)) |
 | Serve a trained model | `uv run gradflo deploy <run-id> --mode realtime` (see [`docs/deploy.md`](docs/deploy.md#3-serving-deploy-the-trained-model-with-gradflo-deploy)) |
 | Check that everything works | `uv run gradflo check` runs your script and notebook against a temporary MLflow server |
 | Update gradflo | `uv lock --upgrade-package gradflo` |
@@ -104,6 +105,16 @@ All of these are run inside your project.
 XGBoost and LightGBM install the same way (`uv add xgboost`). On macOS they also need `brew install libomp`, which is why the templates use scikit-learn's own gradient boosting.
 
 JupyterLab and MLflow listen on your machine only (`127.0.0.1`), and JupyterLab requires the token in the address that `gradflo start` prints.
+
+### The control panel
+
+This is experimental. `uv run gradflo start --panel` also prints a **Panel** address and opens it instead of JupyterLab:
+
+![The gradflo control panel](docs/images/panel.png)
+
+It shows whether JupyterLab and MLflow are running, with a button to open each, lists your recent MLflow runs, and has a **Stop gradflo** button that does what Ctrl-C does. **Deploy** on a run serves its model on your machine, the same as `gradflo deploy <run-id> --mode realtime`, on port 5050 or the next free one. Batch predictions and SageMaker stay on the command line.
+
+The panel listens on `127.0.0.1` only and needs the same token as JupyterLab, which is in the address. Set `PANEL_PORT` in `.env` to change its port (8787).
 
 ## Moving off your laptop
 

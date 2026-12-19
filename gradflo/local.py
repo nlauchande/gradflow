@@ -1,6 +1,7 @@
 """The local environment: `gradflo start` and `gradflo check`.
 
     gradflo start    start MLflow and JupyterLab, wired together
+                     (--panel adds a small control panel, see panel.py)
     gradflo check    run the project's scripts and notebooks as a smoke test
 
 Both work on the project in the current directory. Settings come from the
@@ -113,7 +114,12 @@ def stop(*procs: subprocess.Popen | None) -> None:
     for name in ("SIGINT", "SIGTERM", "SIGHUP"):
         if hasattr(signal, name):
             signal.signal(getattr(signal, name), signal.SIG_IGN)
+    stop_processes(*procs)
 
+
+def stop_processes(*procs: subprocess.Popen | None) -> None:
+    """Stop processes started by spawn(), including their children. Unlike
+    stop(), this leaves signal handling alone, so any thread can call it."""
     running = [p for p in procs if p is not None and p.poll() is None]
     for force in (False, True):
         for proc in running:
@@ -216,7 +222,7 @@ def cmd_start(args: argparse.Namespace) -> int:
     state = root / ".gradflo"
     load_dotenv(root / ".env")
     env = child_env()
-    mlflow_proc = jupyter_proc = None
+    mlflow_proc = jupyter_proc = panel = None
     mlflow_log = None
     stop_on_signals()
     try:
@@ -245,9 +251,30 @@ def cmd_start(args: argparse.Namespace) -> int:
         wait_until_up(f"http://{HOST}:{port}/api", jupyter_proc, jupyter_log, "JupyterLab")
         lab_url = f"http://{HOST}:{port}/lab?token={token}"
 
+        watched = [("JupyterLab", jupyter_proc, jupyter_log)]
+        if mlflow_proc is not None:
+            watched.append(("MLflow", mlflow_proc, mlflow_log))
+
+        panel_line = ""
+        if args.panel:
+            from gradflo.panel import Panel  # only loaded when asked for
+
+            panel = Panel(
+                root=root, state=state, token=token, env=env, tracking_uri=tracking_uri,
+                services=[
+                    {"name": "JupyterLab", "url": lab_url, "proc": jupyter_proc,
+                     "note": "notebooks, files and terminals"},
+                    {"name": "MLflow", "url": tracking_uri, "proc": mlflow_proc,
+                     "note": "runs, metrics and models" if mlflow_proc else
+                             "remote, from MLFLOW_TRACKING_URI"},
+                ])
+            panel_url = panel.start(free_port(int(env.get("PANEL_PORT", "8787"))))
+            panel_line = f"  Panel       {panel_url}\n"
+
         where = "remote, from MLFLOW_TRACKING_URI" if remote else "local"
         print(
             "\ngradflo is running\n\n"
+            f"{panel_line}"
             f"  JupyterLab  {lab_url}\n"
             f"  MLflow      {tracking_uri}  ({where})\n\n"
             f"  Project     {root}\n"
@@ -258,22 +285,23 @@ def cmd_start(args: argparse.Namespace) -> int:
             flush=True,
         )
         if not args.no_browser:
-            webbrowser.open(lab_url)
+            webbrowser.open(panel_url if panel else lab_url)
 
-        watched = [("JupyterLab", jupyter_proc, jupyter_log)]
-        if mlflow_proc is not None:
-            watched.append(("MLflow", mlflow_proc, mlflow_log))
         while True:
             for name, proc, log in watched:
                 if proc.poll() is not None:
                     print(f"{name} stopped unexpectedly. Last log lines:\n\n{tail(log)}")
                     return 1
+            if panel and panel.stop_requested.is_set():
+                print("\nStopped from the control panel.", flush=True)
+                return 0
             time.sleep(1)
     except KeyboardInterrupt:
         print("\nStopping ...", flush=True)
         return 0
     finally:
-        stop(jupyter_proc, mlflow_proc)
+        deployed = panel.close() if panel else []
+        stop(*deployed, jupyter_proc, mlflow_proc)
 
 
 # ----------------------------------------------------------------- check ---

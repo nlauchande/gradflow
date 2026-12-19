@@ -48,6 +48,9 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("start", help="start MLflow and JupyterLab for this project")
     p.add_argument("--no-browser", action="store_true",
                    help="do not open JupyterLab in the browser")
+    p.add_argument("--panel", action="store_true",
+                   help="also serve a small control panel on 127.0.0.1: what is running, "
+                        "links, deploy a run, stop everything (experimental)")
 
     p = sub.add_parser("check", help="smoke-test this project's script and notebook",
                        description="Run every script and walkthrough notebook in this "

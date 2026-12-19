@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>gradflo panel</title>
+<style>
+:root {
+  --bg: #faf8f3; --bg-alt: #f1eee6; --fg: #15211e; --muted: #5a6763;
+  --line: #dcd8cc; --card: #ffffff; --accent: #0f8f68; --accent-2: #c9781a;
+  --danger: #b3382c; --on-accent: #ffffff;
+  --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d1614; --bg-alt: #121e1b; --fg: #e8efec; --muted: #9bada6;
+    --line: #24342f; --card: #15231f; --accent: #3fd0a0; --accent-2: #f0a94a;
+    --danger: #f0867a; --on-accent: #06231a;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.5 var(--sans); color: var(--fg); background: var(--bg); -webkit-font-smoothing: antialiased; }
+a { color: var(--accent); text-underline-offset: 3px; }
+a:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+code, pre { font-family: var(--mono); font-size: .88em; }
+.wrap { max-width: 960px; margin: 0 auto; padding: 0 24px 56px; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 22px 0; border-bottom: 1px solid var(--line); }
+.brand { font: 600 1.2rem var(--mono); letter-spacing: -.02em; }
+.brand small { font: 400 .8rem var(--sans); color: var(--muted); margin-left: 8px; letter-spacing: 0; }
+.project { color: var(--muted); font: .82rem var(--mono); margin-top: 2px; overflow-wrap: anywhere; }
+h2 { font-size: .78rem; font-family: var(--mono); font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 34px 0 12px; }
+.muted { color: var(--muted); }
+.hidden { display: none !important; }
+
+button, .btn { font: 500 .88rem var(--sans); border-radius: 8px; padding: 7px 14px; cursor: pointer; border: 1px solid var(--line); background: var(--card); color: var(--fg); text-decoration: none; display: inline-block; white-space: nowrap; }
+button:hover, .btn:hover { border-color: var(--muted); }
+button:disabled { opacity: .55; cursor: default; }
+.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.danger { color: var(--danger); }
+.danger.solid { background: var(--danger); border-color: var(--danger); color: var(--bg); }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+.card-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.card h3 { margin: 0; font-size: 1.02rem; }
+.card p { margin: 4px 0 0; }
+.addr { font: .8rem var(--mono); color: var(--muted); overflow-wrap: anywhere; }
+.state { display: inline-flex; align-items: center; gap: 6px; font-size: .82rem; color: var(--muted); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); flex: none; }
+.running .dot { background: var(--accent); }
+.starting .dot { background: var(--accent-2); animation: pulse 1s infinite; }
+.failed .dot, .stopped .dot { background: var(--danger); }
+@keyframes pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .starting .dot { animation: none; } }
+
+.dep { display: grid; grid-template-columns: 1fr auto; gap: 6px 16px; align-items: center; }
+.dep + .dep { margin-top: 12px; }
+.dep pre { grid-column: 1 / -1; margin: 6px 0 0; padding: 10px 12px; background: var(--bg-alt); border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.dep .actions { display: flex; gap: 8px; }
+
+.table { background: var(--card); border: 1px solid var(--line); border-radius: 12px; overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 10px 16px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+th { font-size: .78rem; font-weight: 500; color: var(--muted); }
+tr:last-child td { border-bottom: 0; }
+td.num, td.act { white-space: nowrap; }
+td.act { text-align: right; }
+.metric { font: .8rem var(--mono); color: var(--muted); margin-right: 10px; white-space: nowrap; }
+.empty { padding: 18px; color: var(--muted); }
+.banner { margin-top: 20px; padding: 12px 16px; border-radius: 10px; border: 1px solid var(--danger); color: var(--danger); background: var(--card); }
+.banner code { color: var(--fg); }
+footer { margin-top: 34px; color: var(--muted); font-size: .88rem; }
+dialog { border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--fg); padding: 22px 24px; max-width: 420px; }
+dialog::backdrop { background: #0008; }
+dialog h3 { margin: 0 0 6px; }
+dialog .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="brand">gradflo<small id="version">control panel</small></div>
+      <div class="project" id="project"></div>
+    </div>
+    <button class="danger" id="stop-all">Stop gradflo</button>
+  </header>
+
+  <div class="banner hidden" id="banner" role="status"></div>
+
+  <main id="main">
+    <h2>Running</h2>
+    <div class="cards" id="services"></div>
+
+    <h2>Deployed models</h2>
+    <div class="card" id="deployments"></div>
+
+    <h2>Recent runs</h2>
+    <div class="table" id="runs"></div>
+
+    <footer>
+      Deploying here serves the model on this machine, like
+      <code>gradflo deploy &lt;run&gt; --mode realtime</code>. Batch predictions and SageMaker
+      are still on the command line: <code>uv run gradflo deploy --help</code>.
+    </footer>
+  </main>
+</div>
+
+<dialog id="confirm">
+  <h3>Stop gradflo?</h3>
+  <p class="muted">This stops JupyterLab, MLflow and any deployed models. Save your notebooks
+    first. Your runs and files are kept.</p>
+  <div class="actions">
+    <button id="cancel">Cancel</button>
+    <button class="danger solid" id="confirm-stop">Stop everything</button>
+  </div>
+</dialog>
+
+<script>
+const token = new URLSearchParams(location.search).get("token") || "";
+const $ = (id) => document.getElementById(id);
+let stopped = false;
+let busy = new Set();  // model ids with a deploy request in flight
+
+// Everything shown comes from MLflow or the file system, so it is only ever
+// set as text, never as HTML.
+function h(tag, props = {}, ...children) {
+  const el = document.createElement(tag);
+  for (const [key, value] of Object.entries(props)) {
+    if (key === "class") el.className = value;
+    else if (key === "onclick") el.addEventListener("click", value);
+    else if (value !== false && value != null) el.setAttribute(key, value === true ? "" : value);
+  }
+  for (const child of children) if (child != null) el.append(child);
+  return el;
+}
+
+async function call(path, body) {
+  const response = await fetch(path, {
+    method: body === undefined ? "GET" : "POST",
+    headers: { "X-Gradflo-Token": token, "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || response.statusText);
+  return data;
+}
+
+function ago(ms) {
+  if (!ms) return "";
+  const s = Math.max(0, (Date.now() - ms) / 1000);
+  if (s < 60) return "just now";
+  if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+  return new Date(ms).toLocaleDateString();
+}
+
+const STATE = { running: "Running", starting: "Starting", failed: "Stopped with an error",
+                stopped: "Stopped", remote: "Remote" };
+const stateBadge = (state) =>
+  h("span", { class: `state ${state}` }, h("span", { class: "dot" }), STATE[state] || state);
+
+function curlFor(dep) {
+  return `curl ${dep.endpoint} -H 'Content-Type: application/json' \\\n` +
+         `  -d '{"dataframe_split": {"columns": [...], "data": [[...]]}}'`;
+}
+
+function render(status) {
+  $("version").textContent = `control panel · ${status.version}`;
+  $("project").textContent = status.project;
+
+  $("services").replaceChildren(...status.services.map((s) =>
+    h("div", { class: "card" },
+      h("div", { class: "card-top" },
+        h("h3", {}, s.name),
+        h("a", { class: "btn primary", href: s.url, target: "_blank", rel: "noopener" }, "Open")),
+      h("p", {}, stateBadge(s.state)),
+      h("p", { class: "muted" }, s.note),
+      h("p", { class: "addr" }, s.url.split("?")[0]))));
+
+  const serving = new Map(status.deployments.map((d) => [d.run_id, d]));
+  $("deployments").replaceChildren(...(status.deployments.length ? status.deployments.map((d) =>
+    h("div", { class: "dep" },
+      h("div", {},
+        h("strong", {}, d.run_name), " ", stateBadge(d.state),
+        h("div", { class: "addr" }, d.state === "failed" ? `log: ${d.log}` : d.endpoint)),
+      h("div", { class: "actions" },
+        d.state === "running" ? h("button", { onclick: (e) => {
+          navigator.clipboard.writeText(curlFor(d));
+          e.target.textContent = "Copied";
+        } }, "Copy curl") : null,
+        h("button", { class: "danger", onclick: () => act("/api/deployments/stop", { id: d.id }) },
+          d.state === "failed" ? "Dismiss" : "Stop")),
+      d.state === "failed" ? h("pre", {}, d.error || "The model server exited.") : null))
+    : [h("div", { class: "muted" },
+        "Nothing deployed. Choose Deploy on a run below to serve its model on this machine.")]));
+
+  if (status.runs_error) {
+    $("runs").replaceChildren(h("div", { class: "empty" }, status.runs_error));
+  } else if (!status.runs.length) {
+    $("runs").replaceChildren(h("div", { class: "empty" },
+      "No runs yet. Open walkthrough.ipynb in JupyterLab, or run python train.py."));
+  } else {
+    $("runs").replaceChildren(h("table", {},
+      h("thead", {}, h("tr", {}, ...["Run", "Experiment", "Started", "Metrics", ""].map(
+        (t) => h("th", { scope: "col" }, t)))),
+      h("tbody", {}, ...status.runs.map((r) => {
+        const dep = serving.get(r.run_id);
+        let action;
+        if (dep) action = h("span", { class: "muted" }, `Serving on :${dep.port}`);
+        else if (!r.model_id) action = h("span", { class: "muted" }, "No model logged");
+        else action = h("button", {
+          disabled: busy.has(r.model_id),
+          onclick: () => deploy(r),
+        }, busy.has(r.model_id) ? "Deploying ..." : "Deploy");
+        return h("tr", {},
+          h("td", {}, h("a", { href: r.url, target: "_blank", rel: "noopener" }, r.name)),
+          h("td", {}, r.experiment),
+          h("td", { class: "num muted" }, ago(r.started)),
+          h("td", {}, ...r.metrics.map((m) =>
+            h("span", { class: "metric" }, `${m.key} ${Number(m.value).toPrecision(4)}`))),
+          h("td", { class: "act" }, action));
+      }))));
+  }
+}
+
+function banner(text, code) {
+  $("banner").replaceChildren(text, code ? h("code", {}, code) : "");
+  $("banner").classList.remove("hidden");
+}
+
+async function refresh() {
+  if (stopped) return;
+  try {
+    const status = await call("/api/status");
+    if (status.stopping) return showStopped();
+    $("banner").classList.add("hidden");
+    render(status);
+  } catch (error) {
+    if (error instanceof TypeError) showStopped();  // nothing is listening any more
+    else banner(error.message);
+  }
+}
+
+async function act(path, body) {
+  try { await call(path, body); } catch (error) { banner(error.message); }
+  refresh();
+}
+
+async function deploy(run) {
+  busy.add(run.model_id);
+  refresh();
+  await act("/api/deploy", { run_id: run.run_id, model_id: run.model_id, run_name: run.name });
+  busy.delete(run.model_id);
+  refresh();
+}
+
+function showStopped() {
+  stopped = true;
+  $("main").classList.add("hidden");
+  $("stop-all").classList.add("hidden");
+  banner("gradflo is not running. Start it again from your project with ",
+         "uv run gradflo start --panel");
+}
+
+$("stop-all").addEventListener("click", () => $("confirm").showModal());
+$("cancel").addEventListener("click", () => $("confirm").close());
+$("confirm-stop").addEventListener("click", async () => {
+  $("confirm").close();
+  try { await call("/api/stop", {}); showStopped(); } catch (error) { banner(error.message); }
+});
+
+refresh();
+setInterval(refresh, 3000);
+</script>
+</body>
+</html>
